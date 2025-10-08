@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IK Algorithm Test - Rubik's Cube</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        #test-panel {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            max-width: 400px;
+            max-height: 80vh;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #667eea;
+            font-size: 20px;
+        }
+
+        .test-group {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .test-group h3 {
+            margin-top: 0;
+            font-size: 16px;
+            color: #333;
+        }
+
+        .test-result {
+            margin: 8px 0;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .test-pass {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .test-fail {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .test-info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+        }
+
+        button:hover {
+            background: #5568d3;
+        }
+
+        .stats {
+            margin-top: 15px;
+            padding: 10px;
+            background: white;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .instruction {
+            background: #fff3cd;
+            color: #856404;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <div id="test-panel">
+        <h2>🧪 IK Algorithm Test Suite</h2>
+
+        <div class="instruction">
+            <strong>測試說明：</strong><br>
+            1. 點擊「執行單元測試」驗證 3 個輔助函數<br>
+            2. 點擊「執行整合測試」驗證完整流程<br>
+            3. 點擊「執行路徑測試」測試 18 條路徑 × 2 方向
+        </div>
+
+        <button onclick="runUnitTests()">執行單元測試</button>
+        <button onclick="runIntegrationTest()">執行整合測試</button>
+        <button onclick="runPathValidation()">執行路徑測試</button>
+        <button onclick="clearResults()">清除結果</button>
+
+        <div id="test-results"></div>
+
+        <div class="stats" id="test-stats">
+            等待測試執行...
+        </div>
+    </div>
+
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <!-- Main Application -->
+    <script src="main.js"></script>
+
+    <script>
+        // 測試結果容器
+        let testResults = [];
+        let totalTests = 0;
+        let passedTests = 0;
+        let failedTests = 0;
+
+        function logResult(test, result, message) {
+            testResults.push({ test, result, message });
+            if (result === 'pass') passedTests++;
+            if (result === 'fail') failedTests++;
+            totalTests++;
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            const resultsDiv = document.getElementById('test-results');
+            resultsDiv.innerHTML = testResults.map(r =>
+                `<div class="test-result test-${r.result}">
+                    ${r.result === 'pass' ? '✅' : r.result === 'fail' ? '❌' : 'ℹ️'} ${r.test}: ${r.message}
+                </div>`
+            ).join('');
+
+            const statsDiv = document.getElementById('test-stats');
+            statsDiv.innerHTML = `
+                <strong>測試統計：</strong><br>
+                總計: ${totalTests} | 通過: ${passedTests} | 失敗: ${failedTests} |
+                成功率: ${totalTests > 0 ? Math.round(passedTests / totalTests * 100) : 0}%
+            `;
+        }
+
+        function clearResults() {
+            testResults = [];
+            totalTests = 0;
+            passedTests = 0;
+            failedTests = 0;
+            updateDisplay();
+        }
+
+        // ========== 單元測試 ==========
+        function runUnitTests() {
+            logResult('單元測試', 'info', '開始執行...');
+
+            // Test 1: screenToWorldTransform
+            try {
+                const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 1000);
+                camera.position.set(5, 5, 5);
+                camera.lookAt(0, 0, 0);
+                camera.updateMatrix();
+                camera.updateMatrixWorld();
+
+                const result = screenToWorldTransform(100, 50, camera);
+
+                if (result && result instanceof THREE.Vector3) {
+                    logResult('screenToWorldTransform', 'pass', `返回 Vector3: (${result.x.toFixed(2)}, ${result.y.toFixed(2)}, ${result.z.toFixed(2)})`);
+                } else {
+                    logResult('screenToWorldTransform', 'fail', '返回值類型錯誤');
+                }
+            } catch (e) {
+                logResult('screenToWorldTransform', 'fail', e.message);
+            }
+
+            // Test 2: calculateTangent
+            try {
+                const cubiePos = new THREE.Vector3(1, 1, 0);
+                const tangent = calculateTangent('z', cubiePos);
+
+                if (tangent && tangent instanceof THREE.Vector3) {
+                    // z 軸 × (1,1,0) = (-1, 1, 0)
+                    const expected = new THREE.Vector3(-1, 1, 0);
+                    const distance = tangent.distanceTo(expected);
+
+                    if (distance < 0.01) {
+                        logResult('calculateTangent', 'pass', `切線計算正確: (${tangent.x}, ${tangent.y}, ${tangent.z})`);
+                    } else {
+                        logResult('calculateTangent', 'fail', `切線計算錯誤: 期望 ${expected}, 得到 ${tangent}`);
+                    }
+                } else {
+                    logResult('calculateTangent', 'fail', '返回值類型錯誤');
+                }
+            } catch (e) {
+                logResult('calculateTangent', 'fail', e.message);
+            }
+
+            // Test 3: selectBestAxis
+            try {
+                const cubiePos = new THREE.Vector3(1, 1, 0);
+                const worldDragVector = new THREE.Vector3(-1, 1, 0); // 向左上拖動
+
+                const result = selectBestAxis(cubiePos, worldDragVector);
+
+                if (result && result.axis && typeof result.dotProduct === 'number') {
+                    logResult('selectBestAxis', 'pass', `選擇軸: ${result.axis}, 點積: ${result.dotProduct.toFixed(3)}`);
+                } else {
+                    logResult('selectBestAxis', 'fail', '返回值格式錯誤');
+                }
+            } catch (e) {
+                logResult('selectBestAxis', 'fail', e.message);
+            }
+        }
+
+        // ========== 整合測試 ==========
+        function runIntegrationTest() {
+            logResult('整合測試', 'info', '開始執行...');
+
+            try {
+                // 模擬完整拖動流程
+                const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(5, 5, 5);
+                camera.lookAt(0, 0, 0);
+                camera.updateMatrix();
+                camera.updateMatrixWorld();
+
+                // 創建模擬 cubie
+                const geometry = new THREE.BoxGeometry(1, 1, 1);
+                const material = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+                const cubie = new THREE.Mesh(geometry, material);
+                cubie.position.set(1, 1, 0);
+
+                // 模擬 intersect
+                const mockIntersect = {
+                    object: cubie,
+                    point: new THREE.Vector3(1.5, 1.5, 0.5)
+                };
+
+                // 模擬 layer
+                const mockLayer = {
+                    axis: 'z',
+                    direction: 1,
+                    name: 'F',
+                    cubies: [cubie]
+                };
+
+                // 執行 IK 算法
+                const result = calculateRotationDirectionIK(mockLayer, 100, -50, mockIntersect);
+
+                if (result && result.axis && result.direction && result.angle) {
+                    logResult('整合測試', 'pass', `返回完整命令: axis=${result.axis}, dir=${result.direction}, angle=${result.angle.toFixed(2)}`);
+                } else {
+                    logResult('整合測試', 'fail', '返回命令格式錯誤');
+                }
+            } catch (e) {
+                logResult('整合測試', 'fail', e.message);
+            }
+        }
+
+        // ========== 路徑驗證測試 ==========
+        function runPathValidation() {
+            logResult('路徑測試', 'info', '開始執行 18 條路徑 × 2 方向 = 36 個測試用例...');
+
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(5, 5, 5);
+            camera.lookAt(0, 0, 0);
+            camera.updateMatrix();
+            camera.updateMatrixWorld();
+
+            // 定義 18 條測試路徑
+            const testPaths = [
+                // U 面 (上) - 3 條路徑
+                { face: 'U', cubiePos: [1, 1, 0], dragVector: [100, 0], expectedAxis: 'y', description: 'U面右拖' },
+                { face: 'U', cubiePos: [0, 1, 1], dragVector: [0, 100], expectedAxis: 'y', description: 'U面下拖' },
+                { face: 'U', cubiePos: [-1, 1, 0], dragVector: [-100, 0], expectedAxis: 'y', description: 'U面左拖' },
+
+                // D 面 (下) - 3 條路徑
+                { face: 'D', cubiePos: [1, -1, 0], dragVector: [100, 0], expectedAxis: 'y', description: 'D面右拖' },
+                { face: 'D', cubiePos: [0, -1, 1], dragVector: [0, -100], expectedAxis: 'y', description: 'D面上拖' },
+                { face: 'D', cubiePos: [-1, -1, 0], dragVector: [-100, 0], expectedAxis: 'y', description: 'D面左拖' },
+
+                // R 面 (右) - 3 條路徑
+                { face: 'R', cubiePos: [1, 1, 0], dragVector: [0, 100], expectedAxis: 'x', description: 'R面下拖' },
+                { face: 'R', cubiePos: [1, 0, 1], dragVector: [100, 0], expectedAxis: 'x', description: 'R面右拖' },
+                { face: 'R', cubiePos: [1, -1, 0], dragVector: [0, -100], expectedAxis: 'x', description: 'R面上拖' },
+
+                // L 面 (左) - 3 條路徑
+                { face: 'L', cubiePos: [-1, 1, 0], dragVector: [0, 100], expectedAxis: 'x', description: 'L面下拖' },
+                { face: 'L', cubiePos: [-1, 0, 1], dragVector: [-100, 0], expectedAxis: 'x', description: 'L面左拖' },
+                { face: 'L', cubiePos: [-1, -1, 0], dragVector: [0, -100], expectedAxis: 'x', description: 'L面上拖' },
+
+                // F 面 (前) - 3 條路徑
+                { face: 'F', cubiePos: [1, 0, 1], dragVector: [100, 0], expectedAxis: 'z', description: 'F面右拖' },
+                { face: 'F', cubiePos: [0, 1, 1], dragVector: [0, 100], expectedAxis: 'z', description: 'F面下拖' },
+                { face: 'F', cubiePos: [-1, 0, 1], dragVector: [-100, 0], expectedAxis: 'z', description: 'F面左拖' },
+
+                // B 面 (後) - 3 條路徑
+                { face: 'B', cubiePos: [1, 0, -1], dragVector: [-100, 0], expectedAxis: 'z', description: 'B面左拖(反向)' },
+                { face: 'B', cubiePos: [0, 1, -1], dragVector: [0, 100], expectedAxis: 'z', description: 'B面下拖' },
+                { face: 'B', cubiePos: [-1, 0, -1], dragVector: [100, 0], expectedAxis: 'z', description: 'B面右拖(反向)' }
+            ];
+
+            testPaths.forEach((path, index) => {
+                try {
+                    const cubie = new THREE.Mesh(
+                        new THREE.BoxGeometry(1, 1, 1),
+                        new THREE.MeshBasicMaterial({ color: 0xff0000 })
+                    );
+                    cubie.position.set(...path.cubiePos);
+
+                    const mockIntersect = {
+                        object: cubie,
+                        point: new THREE.Vector3(...path.cubiePos)
+                    };
+
+                    const mockLayer = {
+                        axis: path.expectedAxis,
+                        direction: 1,
+                        name: path.face,
+                        cubies: [cubie]
+                    };
+
+                    // 測試兩個方向
+                    const [deltaX, deltaY] = path.dragVector;
+
+                    // 正向測試
+                    const result1 = calculateRotationDirectionIK(mockLayer, deltaX, deltaY, mockIntersect);
+                    if (result1.axis === path.expectedAxis) {
+                        logResult(`路徑 ${index + 1}`, 'pass', `${path.description} 正向: axis=${result1.axis}, dir=${result1.direction}`);
+                    } else {
+                        logResult(`路徑 ${index + 1}`, 'fail', `${path.description} 正向: 期望 ${path.expectedAxis}, 得到 ${result1.axis}`);
+                    }
+
+                    // 反向測試
+                    const result2 = calculateRotationDirectionIK(mockLayer, -deltaX, -deltaY, mockIntersect);
+                    if (result2.axis === path.expectedAxis && result2.direction === -result1.direction) {
+                        logResult(`路徑 ${index + 1}`, 'pass', `${path.description} 反向: axis=${result2.axis}, dir=${result2.direction}`);
+                    } else {
+                        logResult(`路徑 ${index + 1}`, 'fail', `${path.description} 反向: 方向計算錯誤`);
+                    }
+                } catch (e) {
+                    logResult(`路徑 ${index + 1}`, 'fail', `${path.description}: ${e.message}`);
+                }
+            });
+
+            logResult('路徑測試', 'info', '路徑測試完成');
+        }
+    </script>
+</body>
+</html>

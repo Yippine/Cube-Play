@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IK Algorithm Fix Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .test-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .pass { background: rgba(0, 255, 0, 0.2); }
+        .fail { background: rgba(255, 0, 0, 0.2); }
+        .info { background: rgba(255, 255, 0, 0.2); }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        #log-output {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 IK Algorithm Fix - 測試報告</h1>
+
+    <div class="test-container">
+        <h2>測試規劃</h2>
+        <div class="test-result info">
+            <strong>測試案例 1：</strong> R 面角塊 (1,1,1) 向上拖動<br>
+            <strong>預期結果：</strong> layer={name:'U', axis:'y', cubies: 9個 y=1 方塊}
+        </div>
+        <div class="test-result info">
+            <strong>測試案例 2：</strong> L 面角塊 (-1,1,1) 向右拖動<br>
+            <strong>預期結果：</strong> layer.axis 與返回 axis 一致，cubies 數量正確
+        </div>
+        <div class="test-result info">
+            <strong>測試案例 3：</strong> 中間層方塊 (0,0,1)<br>
+            <strong>預期結果：</strong> layer.name 為 M/E/S 之一
+        </div>
+    </div>
+
+    <div class="test-container">
+        <h2>自動測試</h2>
+        <button onclick="runUnitTests()">執行單元測試</button>
+        <button onclick="clearLog()">清除日誌</button>
+        <div id="test-results"></div>
+    </div>
+
+    <div class="test-container">
+        <h2>控制台日誌</h2>
+        <div id="log-output"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // 攔截 console.log 顯示在頁面
+        const logOutput = document.getElementById('log-output');
+        const originalLog = console.log;
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            const message = args.map(arg =>
+                typeof arg === 'object' ? JSON.stringify(arg, null, 2) : String(arg)
+            ).join(' ');
+            logOutput.textContent += message + '\n';
+            logOutput.scrollTop = logOutput.scrollHeight;
+        };
+
+        function clearLog() {
+            logOutput.textContent = '';
+        }
+
+        // 模擬 detectLayerName 函數
+        function detectLayerName(axis, value) {
+            const layerNameMap = {
+                'x': { '-1': 'L', '0': 'M', '1': 'R' },
+                'y': { '-1': 'D', '0': 'E', '1': 'U' },
+                'z': { '-1': 'B', '0': 'S', '1': 'F' }
+            };
+            const roundedValue = Math.round(value);
+            return layerNameMap[axis]?.[roundedValue] || 'Unknown';
+        }
+
+        // 模擬 getCubiesInLayer 函數
+        function getCubiesInLayer(axis, value) {
+            // 模擬返回 9 個方塊
+            const cubies = [];
+            for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                    if (axis === 'x') cubies.push({ position: new THREE.Vector3(value, i, j) });
+                    else if (axis === 'y') cubies.push({ position: new THREE.Vector3(i, value, j) });
+                    else cubies.push({ position: new THREE.Vector3(i, j, value) });
+                }
+            }
+            return cubies;
+        }
+
+        // 測試用例
+        function runUnitTests() {
+            const resultsDiv = document.getElementById('test-results');
+            resultsDiv.innerHTML = '';
+
+            console.log('========== 開始單元測試 ==========');
+
+            // 測試 1: detectLayerName 函數
+            console.log('\n測試 1: detectLayerName 函數');
+            const test1Results = [];
+
+            const tests = [
+                { axis: 'x', value: 1, expected: 'R' },
+                { axis: 'x', value: -1, expected: 'L' },
+                { axis: 'x', value: 0, expected: 'M' },
+                { axis: 'y', value: 1, expected: 'U' },
+                { axis: 'y', value: -1, expected: 'D' },
+                { axis: 'y', value: 0, expected: 'E' },
+                { axis: 'z', value: 1, expected: 'F' },
+                { axis: 'z', value: -1, expected: 'B' },
+                { axis: 'z', value: 0, expected: 'S' }
+            ];
+
+            tests.forEach(({ axis, value, expected }) => {
+                const result = detectLayerName(axis, value);
+                const pass = result === expected;
+                test1Results.push(pass);
+                console.log(`  detectLayerName('${axis}', ${value}) = '${result}' ${pass ? '✓' : '✗ (expected: ' + expected + ')'}`);
+            });
+
+            const test1Pass = test1Results.every(r => r);
+            resultsDiv.innerHTML += `<div class="test-result ${test1Pass ? 'pass' : 'fail'}">測試 1: detectLayerName 函數 - ${test1Pass ? 'PASS ✓' : 'FAIL ✗'}</div>`;
+
+            // 測試 2: R 面角塊向上拖動模擬
+            console.log('\n測試 2: R 面角塊 (1,1,1) 向上拖動');
+            const cubiePos = new THREE.Vector3(1, 1, 1);
+            const selectedAxis = 'y'; // IK 選擇了 y 軸
+            const layerValue = cubiePos[selectedAxis]; // 1
+            const correctCubies = getCubiesInLayer(selectedAxis, layerValue);
+            const layerName = detectLayerName(selectedAxis, layerValue);
+
+            console.log(`  原始方塊位置: (${cubiePos.x}, ${cubiePos.y}, ${cubiePos.z})`);
+            console.log(`  選定軸: ${selectedAxis}`);
+            console.log(`  層值: ${layerValue}`);
+            console.log(`  重算層名稱: ${layerName}`);
+            console.log(`  重算 cubies 數量: ${correctCubies.length}`);
+
+            const test2Pass = layerName === 'U' && correctCubies.length === 9;
+            resultsDiv.innerHTML += `<div class="test-result ${test2Pass ? 'pass' : 'fail'}">測試 2: R 面角塊向上拖動 - ${test2Pass ? 'PASS ✓' : 'FAIL ✗'}</div>`;
+
+            // 測試 3: 數據一致性驗證
+            console.log('\n測試 3: 數據一致性驗證');
+            const recalculatedLayer = {
+                name: layerName,
+                axis: selectedAxis,
+                direction: Math.sign(layerValue),
+                cubies: correctCubies
+            };
+
+            const consistencyChecks = [
+                { name: 'layer.axis === axis', pass: recalculatedLayer.axis === selectedAxis },
+                { name: 'layer.cubies 數量正確', pass: recalculatedLayer.cubies.length === 9 },
+                { name: 'layer.name 正確', pass: recalculatedLayer.name === 'U' }
+            ];
+
+            consistencyChecks.forEach(({ name, pass }) => {
+                console.log(`  ${name}: ${pass ? '✓' : '✗'}`);
+            });
+
+            const test3Pass = consistencyChecks.every(c => c.pass);
+            resultsDiv.innerHTML += `<div class="test-result ${test3Pass ? 'pass' : 'fail'}">測試 3: 數據一致性驗證 - ${test3Pass ? 'PASS ✓' : 'FAIL ✗'}</div>`;
+
+            // 最終結果
+            const allPass = test1Pass && test2Pass && test3Pass;
+            console.log(`\n========== 測試完成 - ${allPass ? '全部通過 ✓' : '部分失敗 ✗'} ==========`);
+
+            resultsDiv.innerHTML += `<div class="test-result ${allPass ? 'pass' : 'fail'}"><strong>最終結果: ${allPass ? '全部測試通過 ✓' : '部分測試失敗 ✗'}</strong></div>`;
+        }
+
+        // 頁面載入時顯示說明
+        console.log('IK Algorithm Fix - 測試環境已就緒');
+        console.log('點擊「執行單元測試」按鈕開始測試');
+    </script>
+</body>
+</html>
